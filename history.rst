@@ -3,8 +3,8 @@ History
 
 If some important updates are not described below, or if your contribution is not acknowledged - please take contact.
 
-Unreleased
-----------
+2026-12-01 / Release v1.14.13
+-----------------------------
 * New config option *drift:wind_drift_angle* to rotate the wind drift by a given angle (positive is clockwise, negative is counter-clockwise). Default is 0, which just mean no rotation. Thanks to Sajidah Ahmed.
 * New parameter *intermediate_simulation* (default False) to run method. If set to True, coastline_interaction is skipped on final time step, to be performed after a new simulation is started from the saved state. Thanks to Manuel Aghito.
 * Several updates and small bugfixes in ROMS native reader, by Manuel Aghito
@@ -13,7 +13,7 @@ Unreleased
 * Fixed bug in OpenOil, where mass_oil provided to seed_elements was overridden by default m3_per_hour. Thanks to lihu8918 for spotting.
 * More proper description of reader borders - now not discarding models covering the poles based on corners with latitudes < 90. Thanks to Simon Lyngby Kokkendorff.
 * Fixed vector rotation in combined / arithmetic readers. Thanks to Manuel Aghito.
-* New reader for TPXO tidal currents (reader_tpxo), by Manuel Aghito
+* New reader for TPXO tidal currents (reader_tpxo), by Manuel Aghito. Requires optional module pyTMD.
 * Bugfix: Environment now keeps profiles for all variable groups, not only the first. By Manuel Aghito.
 * New config option *vertical_mixing:diffusivitymodel_fallback* now sets the diffusivity model to be used if *vertical_mixing:diffusivitymodel*  is set to *environment* but not available. By Manuel Aghito.
 * New module for Tobis, by Mateusz Matuszak
