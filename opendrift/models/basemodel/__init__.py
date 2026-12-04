@@ -76,7 +76,7 @@ import roaring_landmask
 from roaring_landmask import RoaringLandmask
 
 Mode = Enum('Mode', ['Config', 'Ready', 'Run', 'Result'])
-rl = roaring_landmask.RoaringLandmask.new()
+#rl = roaring_landmask.RoaringLandmask.new()
 
 def coastline_crossing(lon1, lat1, lon2, lat2, step_degrees, land_side=True):
     """Return the coastline crossing points between positions in water (lon1,lat1) and positions on land (lon2, lat2).
@@ -124,6 +124,7 @@ def coastline_crossing(lon1, lat1, lon2, lat2, step_degrees, land_side=True):
         xx, yy = np.meshgrid(x,y)
         xx, yy = xx.ravel(), yy.ravel()
 
+        rl = reader_global_landmask.get_mask()
         rl_mask = rl.contains_many(xx, yy)
         if np.any(rl_mask):
             index = np.argmax(rl_mask)
