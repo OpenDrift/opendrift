@@ -72,11 +72,7 @@ from opendrift.errors import WrongMode
 from opendrift.models.physics_methods import PhysicsMethods
 from opendrift.config import Configurable, CONFIG_LEVEL_BASIC, CONFIG_LEVEL_ADVANCED, CONFIG_LEVEL_ESSENTIAL
 
-import roaring_landmask
-from roaring_landmask import RoaringLandmask
-
 Mode = Enum('Mode', ['Config', 'Ready', 'Run', 'Result'])
-#rl = roaring_landmask.RoaringLandmask.new()
 
 def coastline_crossing(lon1, lat1, lon2, lat2, step_degrees, land_side=True):
     """Return the coastline crossing points between positions in water (lon1,lat1) and positions on land (lon2, lat2).
@@ -2179,12 +2175,12 @@ class OpenDriftSimulation(PhysicsMethods, Timeable, Configurable):
                 self.elements_scheduled, 'age_seconds',
                 np.zeros(self.num_elements_scheduled())))
             newseed = ~np.isfinite(age) | (age <= 0)
-            
+
             # Move only newly seeded particles on land to ocean
             lon = np.array(self.elements_scheduled.lon, copy=True, dtype=float)
             lat = np.array(self.elements_scheduled.lat, copy=True, dtype=float)
             orig_lon, orig_lat = lon.copy(), lat.copy()
-            
+
             lon, lat, _ = self.closest_ocean_points(lon, lat)
             if np.any(~newseed):
                 lon[~newseed] = orig_lon[~newseed]
