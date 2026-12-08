@@ -1392,8 +1392,9 @@ class ChemicalDrift(OceanDrift):
                 sed_H       = self.get_config('chemical:sediment:layer_thickness')      # thickness of seabed interaction layer (m)
 
                 # Adjust Kd for salinity according to Perianez 2018 https://doi.org/10.1016/j.jenvrad.2018.02.014
+                Kd=Kd0
                 if S0>0:
-                    Kd=Kd0*(S0+salinity[self.elements.specie==self.num_lmm])/S0
+                    Kd=Kd0*S0/(S0+salinity[self.elements.specie==self.num_lmm])
 
                 self.elements.transfer_rates1D[self.elements.specie==self.num_lmm,self.num_prev] = \
                     Dc * Kd * concSPM[self.elements.specie==self.num_lmm]      # k13
