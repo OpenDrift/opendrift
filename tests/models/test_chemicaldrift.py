@@ -429,3 +429,61 @@ def test_chemicaldrift_write_concentration_map():
 
     delete_file(concentration_file)
     delete_file(bathymetry_file)
+
+
+def _metal_run(compound, salinity=35, sea_ice=0, partitioning=True, steps=1, **config):
+    """ One-hour steps of dissolved elements of a metal in constant conditions. """
+    o = ChemicalDrift(loglevel=50, seed=0)
+    o.set_config('general:use_auto_landmask', False)
+    o.set_config('chemical:compound', compound)
+    o.init_chemical_compound(compound)
+    o.set_config('chemical:dynamic_partitioning', partitioning)
+    o.set_config('drift:vertical_mixing', False)
+    for key, value in config.items():
+        o.set_config('chemical:transformations:' + key, value)
+    for var, value in {'land_binary_mask': 0, 'sea_water_salinity': salinity,
+                       'sea_water_temperature': 10, 'sea_ice_area_fraction': sea_ice,
+                       'ocean_mixed_layer_thickness': 20, 'x_wind': 7, 'y_wind': 0,
+                       'x_sea_water_velocity': 0, 'y_sea_water_velocity': 0,
+                       'sea_floor_depth_below_sea_level': 1000, 'spm': 5}.items():
+        o.set_config('environment:constant:' + var, value)
+    o.set_config('seed:LMM_fraction', 1)
+    o.set_config('seed:particle_fraction', 0)
+    o.seed_elements(lon=4, lat=60, z=-1, number=100, radius=0, mass=1.,
+                    time=datetime(2023, 6, 1))
+    o.run(steps=steps, time_step=3600, time_step_output=3600)
+    return o
+
+
+def test_chemicaldrift_metals_kd_salinity():
+    """ Metal Kd decreases with salinity: Kd0*S0/(S0+S); S0 = 0 means no salinity dependency. """
+
+    def sorption_rate(compound, salinity):
+        o = _metal_run(compound, salinity=salinity)
+        lmm = o.elements.specie == o.num_lmm
+        return o.elements.transfer_rates1D[lmm, o.num_prev].mean()
+
+    S0 = 17.  # Copper
+    assert np.isclose(sorption_rate('Copper', 35) / sorption_rate('Copper', 0), S0 / (S0 + 35))
+
+    # Mercury: S0 = 0
+    assert np.isclose(sorption_rate('Mercury', 35), sorption_rate('Mercury', 0))
+
+
+def test_chemicaldrift_metals_volatilization():
+    """ Only the volatile fraction of dissolved mercury volatilizes, through the open water. """
+
+    def volatilized(compound, **kwargs):
+        o = _metal_run(compound, partitioning=False, volatilization=True, **kwargs)
+        return o.result.mass_volatilized.isel(time=-1).sum().values
+
+    hg = volatilized('Mercury')                                 # volatile_fraction 0.1
+    assert hg > 0
+    assert np.isclose(volatilized('Mercury', volatile_fraction=0.2) / hg, 2, rtol=1e-3)
+    assert np.isclose(volatilized('Mercury', volatilization_sea_ice=True, sea_ice=0.5) / hg,
+                      0.5, rtol=1e-3)
+    assert volatilized('Mercury', volatilization_sea_ice=True, sea_ice=1) == 0
+    assert volatilized('Copper') == 0                           # volatile_fraction 0
+
+    o = _metal_run('Mercury', partitioning=False, volatilization=True, steps=3)
+    assert np.allclose(o.result.mass + o.result.mass_volatilized, 1)
