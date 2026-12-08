@@ -429,6 +429,7 @@ class TestRun(unittest.TestCase):
                outfile='export_step_interval.nc')
         self.assertIsNone(np.testing.assert_array_equal(
             o1.result.lon, o2.result.lon))
+        o2.result.close()  # Releasing file handle, necessary from Dec 2026
         # Finally check when steps is multiple of export_buffer_length
         o3 = OceanDrift(loglevel=20)
         o3.add_reader(norkyst)
