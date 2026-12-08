@@ -205,6 +205,10 @@ class ChemicalDrift(OceanDrift):
             'chemical:transformations:volatilization_sea_ice': {'type': 'bool', 'default': False,
                 'description': 'Volatilization only through the open water: rate scaled by 1 - sea_ice_area_fraction.',
                 'level': CONFIG_LEVEL_ADVANCED},
+            'chemical:transformations:volatile_fraction': {'type': 'float', 'default': 1., 'min': 0., 'max': 1.,
+                'units': '1', 'level': CONFIG_LEVEL_ADVANCED,
+                'description': 'Fraction of the dissolved mass in the volatile form (e.g. Hg0 for mercury): '
+                               'volatilization rate scaled by it'},
             'chemical:transformations:degradation': {'type': 'bool', 'default': False,
                 'description': 'Chemical mass is degraded.',
                 'level': CONFIG_LEVEL_BASIC},
@@ -348,7 +352,8 @@ class ChemicalDrift(OceanDrift):
                          'C2-Phenanthrene','Benzo-b-fluoranthene','Chrysene',
                          'C3-Dibenzothiophene','C3-Phenanthrene',
                          'Benzo-k-fluoranthene','Benzo-ghi-perylene','Indeno-123cd-pyrene',
-                         'Copper','Cadmium','Chromium','Lead','Vanadium','Zinc','Nickel','Tralopyril','Econea'],
+                         'Copper','Cadmium','Chromium','Lead','Vanadium','Zinc','Nickel','Arsenic','Mercury',
+                         'Tralopyril','Econea'],
                 'default': None,
                 'level': CONFIG_LEVEL_ESSENTIAL, 'description': ''},
             })
@@ -1835,6 +1840,7 @@ class ChemicalDrift(OceanDrift):
             #print('MTCvol        ',len(MTCvol),min(MTCvol),max(MTCvol),'cm/s')
 
             K_volatilization = 0.01 * MTCvol / Thick # (1/s)
+            K_volatilization = K_volatilization * self.get_config('chemical:transformations:volatile_fraction')
             if self.get_config('chemical:transformations:volatilization_sea_ice') is True:
                 K_volatilization = K_volatilization * (1 - np.clip(np.nan_to_num(self.environment.sea_ice_area_fraction[W]), 0, 1))
 
@@ -1872,7 +1878,7 @@ class ChemicalDrift(OceanDrift):
         # Degradation and Volatilization
         if self.get_config('chemical:transfer_setup')=='organics':
             self.degradation()
-            self.volatilization()
+        self.volatilization()
 
         # Dynamic Partitioning
         if self.get_config('chemical:dynamic_partitioning') is True:
@@ -3365,30 +3371,35 @@ class ChemicalDrift(OceanDrift):
 
         elif self.get_config('chemical:compound') == "Copper":
             self.set_config('chemical:transfer_setup','metals')
+            self.set_config('chemical:transformations:volatile_fraction', 0)
             self.set_config('chemical:transformations:Kd', 60.1)            # Tomczak et Al 2019
             #self.set_config('chemical:transformations:Kd', 50)             # Merlin Expo, high confidence
             self.set_config('chemical:transformations:S0', 17.0)            # note below
 
         elif self.get_config('chemical:compound') == "Zinc":
             self.set_config('chemical:transfer_setup','metals')
+            self.set_config('chemical:transformations:volatile_fraction', 0)
             self.set_config('chemical:transformations:Kd', 173)             # Tomczak et Al 2019
             #self.set_config('chemical:transformations:Kd', 100)            # Merlin Expo, high confidence
             self.set_config('chemical:transformations:S0', 17.0)            # note below
 
         elif self.get_config('chemical:compound') == "Lead":
             self.set_config('chemical:transfer_setup','metals')
+            self.set_config('chemical:transformations:volatile_fraction', 0)
             self.set_config('chemical:transformations:Kd', 369)             # Tomczak et Al 2019
             #self.set_config('chemical:transformations:Kd', 500)            # Merlin Expo, strong confidence
             self.set_config('chemical:transformations:S0', 17.0)            # note below
 
         elif self.get_config('chemical:compound') == "Vanadium":
             self.set_config('chemical:transfer_setup','metals')
+            self.set_config('chemical:transformations:volatile_fraction', 0)
             self.set_config('chemical:transformations:Kd', 42.9)            # Tomczak et Al 2019
             #self.set_config('chemical:transformations:Kd', 5)              # Merlin Expo, weak confidence
             self.set_config('chemical:transformations:S0', 17.0)            # note below
 
         elif self.get_config('chemical:compound') == "Cadmium":
             self.set_config('chemical:transfer_setup','metals')
+            self.set_config('chemical:transformations:volatile_fraction', 0)
             self.set_config('chemical:transformations:Kd', 134)             # Tomczak et Al 2019
             #self.set_config('chemical:transformations:Kd', 79)             # Merlin Expo, strong confidence
             #self.set_config('chemical:transformations:Kd', 6.6)            # Turner Millward 2002
@@ -3396,6 +3407,7 @@ class ChemicalDrift(OceanDrift):
 
         elif self.get_config('chemical:compound') == "Chromium":
             self.set_config('chemical:transfer_setup','metals')
+            self.set_config('chemical:transformations:volatile_fraction', 0)
             self.set_config('chemical:transformations:Kd', 124)             # Tomczak et Al 2019
             #self.set_config('chemical:transformations:Kd', 130)            # Cr(III) Merlin Expo, moderate confidence
             #self.set_config('chemical:transformations:Kd', 180)            # Turner Millward 2002
@@ -3403,10 +3415,41 @@ class ChemicalDrift(OceanDrift):
 
         elif self.get_config('chemical:compound') == "Nickel":
             self.set_config('chemical:transfer_setup','metals')
+            self.set_config('chemical:transformations:volatile_fraction', 0)
             self.set_config('chemical:transformations:Kd', 31.1)            # Tomczak et Al 2019
             #self.set_config('chemical:transformations:Kd', 25)             # Merlin Expo, strong confidence
             #self.set_config('chemical:transformations:Kd', 5.3)            # Turner Millward 2002
             self.set_config('chemical:transformations:S0', 17.0)            # note below
+
+        elif self.get_config('chemical:compound') == "Arsenic":
+            self.set_config('chemical:transfer_setup','metals')
+            self.set_config('chemical:transformations:volatile_fraction', 0)
+            self.set_config('chemical:transformations:Kd', 52.8)            # Tomczak et Al 2019
+            self.set_config('chemical:transformations:S0', 17.0)            # note below
+
+        elif self.get_config('chemical:compound') == "Mercury":
+            self.set_config('chemical:transfer_setup','metals')
+            self.set_config('chemical:transformations:Kd', 128)             # Tomczak et Al 2019
+            # no salinity correction: Hg Kd rises with salinity (salting out, Turner et al 2001), not modelled yet
+            # https://doi.org/10.1021/es010933a
+            self.set_config('chemical:transformations:S0', 0)
+            # Volatilization of the elemental mercury (Hg0) part of the dissolved mercury, a fixed fraction.
+            # Dissolved gaseous Hg is reported at ~5-25 % of total Hg in surface seawater (e.g. the review
+            # "Mercury in Marine and Oceanic Waters - a Review", https://pmc.ncbi.nlm.nih.gov/articles/PMC5013138/);
+            # 0.1 is a chosen value, the original measurements not checked
+            self.set_config('chemical:transformations:volatile_fraction', 0.1)
+            self.set_config('chemical:transformations:MolWt', 200.59)
+            # Vapour pressure and solubility only set Henry together (and the flux is water-side limited:
+            # Henry x0.5 changes it by ~3 %)
+            self.set_config('chemical:transformations:Vpress', 0.27)            # Pa, Hg0 at 25 C
+            self.set_config('chemical:transformations:Tref_Vpress', 25)
+            self.set_config('chemical:transformations:DeltaH_Vpress', 59100)    # J/mol, Hg enthalpy of vaporization
+            # Solubility and its enthalpy chosen so that Henry matches Andersson et al 2008 (Chemosphere 73, 587),
+            # https://doi.org/10.1016/j.chemosphere.2008.05.067: dimensionless H = exp(-2404.3/T + 6.92),
+            # 0.317 at 25 C (equation not checked in the paper); measured Hg0 solubility is ~0.06 g/m3
+            self.set_config('chemical:transformations:Solub', 0.0689)           # g/m3
+            self.set_config('chemical:transformations:Tref_Solub', 25)
+            self.set_config('chemical:transformations:DeltaH_Solub', 36630)     # J/mol
 
 # Default value for S0 is set to 17.0. This correspond to a Kd at salinity 35 being 32.7%
 # of the fresh water value, which was the average reduction obtained comparing the values
@@ -3414,6 +3457,7 @@ class ChemicalDrift(OceanDrift):
 # selection of metals (Cd, Cr, Hg, Ni, Pb, Zn). This gives very similar results the value
 # 15.8, suggested in Perianez 2018.
 # https://doi.org/10.1016/j.apgeochem.2019.04.003
+# (Kd values from Tomczak et Al 2019: geometric mean for suspended sediment, in situ, Table S.2)
 # https://www-pub.iaea.org/MTCD/Publications/PDF/TRS422_web.pdf
 # https://doi.org/10.1016/j.jenvrad.2018.02.014
 #
