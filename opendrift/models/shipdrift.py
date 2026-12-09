@@ -78,10 +78,9 @@ class ShipObject(LagrangianArray):
 
 
 class ShipDrift(OpenDriftSimulation):
-    """Demonstration trajectory model based on OpenDrift framework.
+    """Drift of ships without propulsion, after Sørgaard, E. and Vada, T. (1998): Observations and modelling of drifting ships, DnV report 96-2011.
 
-    Simply advects a particle (passive tracer with
-    no properties except for position) with the ambient wind.
+    The ship moves with the ambient current plus a drift velocity from the balance of the wind force on the hull above water, the wave drift force, form drag and wave damping.
     """
 
     ElementType = ShipObject
