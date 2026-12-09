@@ -285,6 +285,7 @@ def test_seed_metadata_output():
                     number=a['number'],
                     time=a['time'])
     o.run(duration=timedelta(hours=1), time_step=1800, outfile=outfile)
+    o.result.close()  # Closing file handle, necessary since Dec 2026
     f = xr.open_dataset(outfile)
     for var in ['lon', 'lat', 'number', 'radius', 'z', 'm3_per_hour']:
         s = 'seed_' + var
