@@ -227,5 +227,67 @@ class TestSeed(unittest.TestCase):
         o.seed_letters('Obey Soros', lon=-2, lat=61, time=datetime.now(), number=1000)
         self.assertAlmostEqual(o.elements_scheduled.lon.max(), 5.64, 1)
 
+
+def _chemicaldrift_restart_model():
+    from opendrift.models.chemicaldrift import ChemicalDrift
+    from opendrift.readers import reader_constant
+    o = ChemicalDrift(loglevel=50, seed=1)
+    o.add_reader(reader_constant.Reader({
+        'x_sea_water_velocity': .1, 'y_sea_water_velocity': .05, 'x_wind': 3, 'y_wind': 0,
+        'sea_floor_depth_below_sea_level': 100, 'land_binary_mask': 0, 'sea_water_temperature': 10,
+        'sea_water_salinity': 34, 'spm': 5, 'doc': 1, 'ocean_vertical_diffusivity': .001,
+        'ocean_mixed_layer_thickness': 20}))
+    o.set_config('chemical:compound', 'Fluoranthene')
+    o.set_config('chemical:transfer_setup', 'organics')
+    o.set_config('general:use_auto_landmask', False)
+    return o
+
+
+def test_seed_from_dataset_chemicaldrift():
+    """A ChemicalDrift run continues from the result of a previous one with all element properties kept"""
+    t0 = datetime(2023, 1, 1)
+    o = _chemicaldrift_restart_model()
+    o.seed_elements(lon=4, lat=60, z=-1, radius=1000, number=100, mass=1e3,
+                    time=[t0, t0 + timedelta(hours=6)])
+    o.run(duration=timedelta(hours=12), time_step=1800, time_step_output=3600, intermediate_simulation=True)
+    end = o.result.isel(time=-1)
+    end = end.where(end.age_seconds >= 0, drop=True)
+
+    o2 = _chemicaldrift_restart_model()
+    o2.seed_from_dataset(o.result)
+    assert o2.num_elements_scheduled() == len(end.lon)
+    for var in ('lon', 'lat', 'z', 'specie', 'mass', 'age_seconds'):
+        np.testing.assert_allclose(getattr(o2.elements_scheduled, var), end[var].values, rtol=1e-6)
+    o2.run(steps=2, time_step=1800)
+
+
+def test_seed_from_dataset_previous_position():
+    """prev_lon/prev_lat in the dataset are the previous positions at the first step, not the seed positions"""
+    t0 = datetime(2023, 1, 1)
+    o = _chemicaldrift_restart_model()
+    o.seed_elements(lon=4, lat=60, z=-1, radius=1000, number=20, mass=1e3, time=t0)
+    o.run(steps=4, time_step=1800, intermediate_simulation=True)
+    ds = o.result.copy()
+    ds['prev_lon'] = ds.lon - .01
+    ds['prev_lat'] = ds.lat + .02
+
+    o2 = _chemicaldrift_restart_model()
+    o2.seed_from_dataset(ds)
+    ids = o2.elements_scheduled.ID.copy()
+    end = ds.isel(time=-1)
+    release = o2.release_elements
+    previous = {}
+
+    def release_and_record():
+        release()
+        if o2.newly_seeded_IDs is not None and not previous:
+            previous['lon'] = np.array(o2._elements_previous.lon[ids])
+            previous['lat'] = np.array(o2._elements_previous.lat[ids])
+
+    o2.release_elements = release_and_record
+    o2.run(steps=1, time_step=1800)
+    np.testing.assert_allclose(previous['lon'], end.prev_lon.values, rtol=1e-6)
+    np.testing.assert_allclose(previous['lat'], end.prev_lat.values, rtol=1e-6)
+
 if __name__ == '__main__':
     unittest.main()
