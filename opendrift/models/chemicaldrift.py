@@ -409,8 +409,22 @@ class ChemicalDrift(OceanDrift):
 
         super(ChemicalDrift, self).prepare_run()
 
-    def init_species(self):
-        # Initialize specie types
+    def set_config(self, key, value):
+        super(ChemicalDrift, self).set_config(key, value)
+        # The species of the transfer setup are applied on top of any species set, as soon as either changes
+        # (in Config mode), so that seeding, which may already have locked the config (e.g. seed_cone), only
+        # reads them
+        if (key == 'chemical:transfer_setup' or key.startswith('chemical:species:')) and \
+                not getattr(self, '_setting_species', False):
+            self._setting_species = True
+            try:
+                self.set_transfer_setup_species()
+                self.set_fraction_config()
+            finally:
+                self._setting_species = False
+
+    def set_transfer_setup_species(self):
+        """Switch on the species of chemical:transfer_setup (nothing for 'custom')"""
         if self.get_config('chemical:transfer_setup')=='metals':
             self.set_config('chemical:species:LMM',True)
             self.set_config('chemical:species:Particle_reversible', True)
@@ -442,7 +456,16 @@ class ChemicalDrift(OceanDrift):
         else:
             logger.error('No valid transfer_setup {}'.format(self.get_config('chemical:transfer_setup')))
 
+    def set_fraction_config(self):
+        if self.get_config('chemical:species:Sediment_slowly_reversible') and \
+                    self.get_config('chemical:species:Particle_slowly_reversible'):
+            self.set_config('chemical:slowly_fraction', True)
+        if self.get_config('chemical:species:Sediment_irreversible') and \
+                    self.get_config('chemical:species:Particle_irreversible'):
+            self.set_config('chemical:irreversible_fraction', True)
 
+    def init_species(self):
+        # Initialize specie types, from the chemical:species config
         self.name_species=[]
         if self.get_config('chemical:species:LMM'):
             self.name_species.append('LMM')
@@ -468,15 +491,6 @@ class ChemicalDrift(OceanDrift):
             self.name_species.append('Sediment slowly reversible')
         if self.get_config('chemical:species:Sediment_irreversible'):
             self.name_species.append('Sediment irreversible')
-
-
-        if self.get_config('chemical:species:Sediment_slowly_reversible') and \
-                    self.get_config('chemical:species:Particle_slowly_reversible'):
-            self.set_config('chemical:slowly_fraction', True)
-        if self.get_config('chemical:species:Sediment_irreversible') and \
-                    self.get_config('chemical:species:Particle_irreversible'):
-            self.set_config('chemical:irreversible_fraction', True)
-
 
         self.nspecies      = len(self.name_species)
 #         logger.info( 'Number of species: {}'.format(self.nspecies) )
