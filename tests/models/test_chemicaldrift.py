@@ -487,3 +487,15 @@ def test_chemicaldrift_metals_volatilization():
 
     o = _metal_run('Mercury', partitioning=False, volatilization=True, steps=3)
     assert np.allclose(o.result.mass + o.result.mass_volatilized, 1)
+
+
+def test_chemicaldrift_seed_cone():
+    """Seeding methods that lock the config before calling seed_elements (here seed_cone) work as the first
+    seeding: the species set up from chemical:transfer_setup at that point must not raise WrongMode"""
+    for setup in ('organics', 'metals', '137Cs_rev'):
+        o = ChemicalDrift(loglevel=50)
+        o.add_reader(ConstantReader({'x_sea_water_velocity': 0, 'y_sea_water_velocity': 0}))
+        o.set_config('chemical:transfer_setup', setup)
+        o.seed_cone(lon=[4, 4.2], lat=[60, 60.1], radius=[100, 500], number=50, time=datetime(2023, 1, 1))
+        assert o.num_elements_scheduled() == 50
+        assert o.get_config('chemical:species:Sediment_reversible')
