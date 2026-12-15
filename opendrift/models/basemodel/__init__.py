@@ -326,6 +326,7 @@ class OpenDriftSimulation(PhysicsMethods, Timeable, Configurable):
         self.elements_deactivated = self.ElementType()  # Empty array
         self.elements = self.ElementType()  # Empty array
         self._elements_previous = None
+        self._seed_previous = None
         self._environment_previous = None
         self.elements_previous = None
         self.environment_previous = None
@@ -939,6 +940,11 @@ class OpenDriftSimulation(PhysicsMethods, Timeable, Configurable):
             # store position of newly seeded elements
             self._elements_previous.lon[self.newly_seeded_IDs] = self.elements_scheduled.lon[indices]
             self._elements_previous.lat[self.newly_seeded_IDs] = self.elements_scheduled.lat[indices]
+            if self._seed_previous is not None:  # previous positions given by seed_from_dataset
+                ids, plon, plat = self._seed_previous
+                m = np.isin(ids, self.newly_seeded_IDs)
+                self._elements_previous.lon[ids[m]] = plon[m]
+                self._elements_previous.lat[ids[m]] = plat[m]
         self.elements_scheduled.move_elements(self.elements, indices)
         self.elements_scheduled_time = self.elements_scheduled_time[~indices]
         logger.debug('Released %i new elements.' % np.sum(indices))
@@ -1692,6 +1698,9 @@ class OpenDriftSimulation(PhysicsMethods, Timeable, Configurable):
     def seed_from_dataset(self, ds, trajectory_time_index=-1, time=None, keep_properties=True, **kwargs):
         """Seed elements from OpenDrift dataset
 
+        If the dataset has prev_lon/prev_lat, they are used as the elements' previous positions at the first
+        time step (for coastline interaction), instead of the seed positions.
+
          Arguments:
             ds                      (DataArray)         :   DataArray from previous OpenDrift run.
             trajectory_time_index   (int)               :   Time index from which to continue OpenDrift run.
@@ -1733,11 +1742,16 @@ class OpenDriftSimulation(PhysicsMethods, Timeable, Configurable):
             logger.info('Seeding %i particles from dataset' %(len(ds.lon)))
             logger.info('Using values from dataset for element properties: ')
             logger.info('%s' % (str([key for key in prop_dict.keys()])))
-            self.seed_elements(ds.lon, ds.lat, time=time, **prop_dict)
+            self.seed_elements(ds.lon.values, ds.lat.values, time=time, number=len(ds.lon), **prop_dict)
 
         else:
             logger.info('Using only lon, lat from provided dataset. Omitting particle properties from previous run')
-            self.seed_elements(ds.lon, ds.lat, time=time, **kwargs)
+            kwargs.setdefault('number', len(ds.lon))
+            self.seed_elements(ds.lon.values, ds.lat.values, time=time, **kwargs)
+
+        if 'prev_lon' in ds and 'prev_lat' in ds:
+            ids = self.elements_scheduled.ID[-len(ds.lon):]
+            self._seed_previous = (ids, ds.prev_lon.values, ds.prev_lat.values)
 
 
     @require_mode(mode=Mode.Ready)
