@@ -3,6 +3,10 @@ History
 
 If some important updates are not described below, or if your contribution is not acknowledged - please take contact.
 
+Unreleased
+----------
+* Bugfix: vectors were rotated wrongly for readers with projection given as an EPSG code where northing is defined before easting (e.g. EPSG:3035).
+
 2026-12-01 / Release v1.14.13
 -----------------------------
 * New config option *drift:wind_drift_angle* to rotate the wind drift by a given angle (positive is clockwise, negative is counter-clockwise). Default is 0, which just mean no rotation. Thanks to Sajidah Ahmed.
