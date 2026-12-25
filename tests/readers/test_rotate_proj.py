@@ -1,3 +1,4 @@
+import pytest
 import pyproj
 import numpy as np
 from opendrift.readers import reader_netCDF_CF_generic
@@ -128,3 +129,27 @@ def test_many_rotate_lambert(benchmark):
     v = np.linspace(2, -2, 1000000)
 
     _ru, _rv = benchmark(r.rotate_vectors, x, y, u, v, proj, p)
+
+
+@pytest.mark.parametrize('epsg, lon, lat', [
+    (3035, -10, 45),  # Europe, axes defined as northing, easting
+    (2193, 168, -46),  # New Zealand, axes defined as northing, easting
+    (32661, 30, 75),  # North Pole, axes defined as northing, easting
+    (32633, 12, 60),  # UTM zone 33, axes defined as easting, northing
+])
+def test_epsg_axis_order(epsg, lon, lat):
+    """The axis order of an EPSG code should not affect the rotation."""
+    proj = pyproj.Proj(f'EPSG:{epsg}')
+    r = basereader.variables.ReaderDomain()
+    r.proj4 = proj.srs
+    r.proj = proj
+    x, y = proj(lon, lat)
+
+    # True heading of the grid y-axis, found by moving 10 m along it
+    lon2, lat2 = proj(x, y + 10, inverse=True)
+    expected = pyproj.Geod(ellps='WGS84').inv(lon, lat, lon2, lat2)[0]
+
+    for proj_to in (OpenDriftSimulation.SRS(), 'EPSG:4326'):
+        u_east, v_north = r.rotate_vectors(x, y, 0, 1, proj, proj_to)
+        heading = np.degrees(np.arctan2(u_east, v_north))
+        np.testing.assert_allclose(heading, expected, atol=1e-2)

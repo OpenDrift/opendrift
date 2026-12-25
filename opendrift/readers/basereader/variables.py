@@ -108,7 +108,8 @@ class ReaderDomain(Timeable):
         else:
             delta_y = 10  # 10 m along y-axis
 
-        transformer = pyproj.Transformer.from_proj(proj_from, proj_to)
+        transformer = pyproj.Transformer.from_proj(proj_from, proj_to,
+                                                   always_xy=True)
         if hasattr(reader_x, '__len__'):
             if len(reader_x) == 1:
                 reader_x = reader_x[0]
