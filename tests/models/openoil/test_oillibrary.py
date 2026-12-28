@@ -169,8 +169,8 @@ def test_dispersion():
                 fraction_evaporated = 0.517
                 meanlon = 4.816
             elif oil == 'SKRUGARD' and windspeed == 8:
-                fraction_dispersed = 0.139
-                fraction_submerged = 0.410
+                fraction_dispersed = 0.087
+                fraction_submerged = 0.480
                 fraction_evaporated = 0.123
                 meanlon = 4.823
             else:

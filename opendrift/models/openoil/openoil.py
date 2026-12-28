@@ -630,8 +630,7 @@ class OpenOil(OceanDrift):
             c_disp = np.power(dissipation_wave_energy, 0.57) * \
                 fraction_breaking_waves
             # Roy's constant
-            C_Roy = 2400.0 * np.exp(-73.682 * np.sqrt(
-                self.elements.viscosity / self.elements.density))
+            C_Roy = 2400.0 * np.exp(-73.682 * np.sqrt(self.elements.viscosity))
 
             q_disp = C_Roy * c_disp * v_entrain / self.elements.density
 
@@ -796,8 +795,7 @@ class OpenOil(OceanDrift):
         c_disp = np.power(self.wave_energy_dissipation(), 0.57) * \
             self.sea_surface_wave_breaking_fraction()
         # Roy's constant
-        C_Roy = 2400.0 * np.exp(
-            -73.682 * np.sqrt(self.elements.viscosity / self.elements.density))
+        C_Roy = 2400.0 * np.exp(-73.682 * np.sqrt(self.elements.viscosity))
         v_entrain = 3.9E-8
         q_disp = C_Roy * c_disp * v_entrain / self.elements.density
         fraction_dispersed = (q_disp * self.time_step.total_seconds() *

@@ -172,7 +172,7 @@ class TestPhysics(unittest.TestCase):
 
         o.run(duration=timedelta(hours=2), time_step_output=900, time_step=900)
         #o.plot_vertical_distribution()
-        self.assertAlmostEqual(o.elements.z.min(), -48.61, 1)
+        self.assertAlmostEqual(o.elements.z.min(), -48.85, 1)
         #######################################################
 
 
