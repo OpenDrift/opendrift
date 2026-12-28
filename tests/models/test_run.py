@@ -26,6 +26,7 @@ import inspect
 import pandas as pd
 import geopandas as gpd
 import numpy as np
+import pyproj
 
 from opendrift import test_data_folder as tdf
 from opendrift.readers import reader_ArtificialOceanEddy
@@ -218,6 +219,21 @@ class TestRun(unittest.TestCase):
         # Check that runs with Euler are identical
         self.assertIsNone(np.testing.assert_array_almost_equal(
             (o3.elements.lon-o.elements.lon).max(), 0))
+
+    def test_runge_kutta_circular_eddy(self):
+        """Elements in a circular eddy shall stay at the same distance from its centre"""
+        geod = pyproj.Geod(ellps='WGS84')
+        lon0, lat0, radius = 2, 66, 20000
+        lon, lat, _ = geod.fwd(lon0, lat0, 90, radius)
+        for scheme in ['runge-kutta', 'runge-kutta4']:
+            o = OceanDrift(loglevel=50)
+            o.set_config('environment:fallback:land_binary_mask', 0)
+            o.set_config('drift:advection_scheme', scheme)
+            o.add_reader(reader_ArtificialOceanEddy.Reader(lon=lon0, lat=lat0))
+            o.seed_elements(lon, lat, time=datetime(2020, 1, 1))
+            o.run(duration=timedelta(hours=24), time_step=3600)
+            _, _, distance = geod.inv(lon0, lat0, o.elements.lon[0], o.elements.lat[0])
+            np.testing.assert_allclose(distance, radius, rtol=0.01, err_msg=scheme)
 
     def test_seed_polygon(self):
         o = OpenOil(loglevel=0)

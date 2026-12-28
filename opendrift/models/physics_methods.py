@@ -697,7 +697,7 @@ class PhysicsMethods:
                 y_vel3 = env2['y_sea_water_velocity']
                 az3 = np.degrees(np.arctan2(x_vel3, y_vel3))
                 speed3 = np.sqrt(x_vel3*x_vel3 + y_vel3*y_vel3)
-                dist3 = speed3*self.time_step.total_seconds()*.5
+                dist3 = speed3*self.time_step.total_seconds()
                 lon3, lat3, dummy = \
                     geod.fwd(self.elements.lon,
                              self.elements.lat,

@@ -6,6 +6,7 @@ If some important updates are not described below, or if your contribution is no
 Unreleased
 ----------
 * Bugfix: vectors were rotated wrongly for readers with projection given as an EPSG code where northing is defined before easting (e.g. EPSG:3035).
+* Bugfix: the last sub-step of advection scheme *runge-kutta4* moved elements only half a time step, reducing it to first order accuracy.
 
 2026-12-01 / Release v1.14.13
 -----------------------------
