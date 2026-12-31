@@ -20,6 +20,7 @@
 
 from datetime import datetime, timedelta
 import numpy as np
+import xarray as xr
 from opendrift import test_data_folder as tdf
 from opendrift.models.openberg import OpenBerg
 from opendrift.readers import reader_netCDF_CF_generic
@@ -217,3 +218,47 @@ def test_grounding_and_degrounding():
                     sail=10,draft=drafts,length=40,width=20)
     o.run(duration=timedelta(hours=12), time_step=3600)
     np.testing.assert_array_equal(o.result.moving.sum(dim='time'), [13., 13., 13., 12.,  8.,  6.,  4.,  1.])
+
+
+def run_with_profiles(temperature_below_iceberg, melting):
+    """Iceberg with draft 90m, uniform current of 0.5 m/s, and 2 degrees water down to 100m depth."""
+    time = np.datetime64('2026-01-01', 'ns') + np.arange(4)*np.timedelta64(1, 'D')
+    depth = np.array([0., 10, 25, 50, 100, 200, 300])
+    lat, lon = np.arange(59, 61.1, .5), np.arange(1, 5.1, .5)
+    ones = np.ones((len(time), len(depth), len(lat), len(lon)))
+    temperature = np.where(depth <= 100, 2, temperature_below_iceberg)[None, :, None, None]
+    dims = ('time', 'depth', 'lat', 'lon')
+    ds = xr.Dataset(
+        {name: (dims, ones*value, {'standard_name': name}) for name, value in [
+            ('x_sea_water_velocity', .5), ('y_sea_water_velocity', 0),
+            ('sea_water_temperature', temperature), ('sea_water_salinity', 34)]},
+        coords={'time': time,
+                'depth': ('depth', depth, {'standard_name': 'depth', 'units': 'm', 'positive': 'down', 'axis': 'Z'}),
+                'lat': ('lat', lat, {'standard_name': 'latitude', 'units': 'degrees_north'}),
+                'lon': ('lon', lon, {'standard_name': 'longitude', 'units': 'degrees_east'})})
+
+    o = OpenBerg(loglevel=50)
+    o.add_reader(reader_netCDF_CF_generic.Reader(ds))
+    for var in ['x_wind', 'y_wind', 'horizontal_diffusivity', 'land_binary_mask']:
+        o.set_config(f'environment:constant:{var}', 0)
+    o.set_config('drift:coriolis', False)
+    o.set_config('drift:vertical_profile', True)
+    o.set_config('drift:profiles_depth', 300)
+    o.set_config('processes:roll_over', False)
+    o.set_config('processes:melting', melting)
+    o.seed_elements(2, 60, time=datetime(2026, 1, 1), draft=90, length=100, width=100)
+    o.run(duration=timedelta(hours=24))
+    return o.result.isel(time=-1)
+
+
+def test_depth_averaged_current():
+    # The mean of a uniform current is the same current
+    result = run_with_profiles(temperature_below_iceberg=2, melting=False)
+    np.testing.assert_allclose(result.iceb_x_velocity, 0.5, atol=0.02)
+
+
+def test_water_below_iceberg_does_not_melt_it():
+    cold = run_with_profiles(temperature_below_iceberg=2, melting=True)
+    warm = run_with_profiles(temperature_below_iceberg=8, melting=True)
+    assert cold.length < 100
+    np.testing.assert_allclose(warm.length, cold.length, rtol=1e-4)

@@ -477,7 +477,7 @@ class OpenBerg(OpenDriftSimulation):
             mask = uprof.mask
             uprof_mean_inter = (uprof[1:] + uprof[:-1]) / 2
             vprof_mean_inter = (vprof[1:] + vprof[:-1]) / 2
-            mask = mask[:-1]
+            mask = mask[1:]  # no current for layers with masked lower level
             thickness_reshaped = np.tile(thickness, (1, mask.shape[1]))
             thickness_reshaped = np.where(mask, np.nan, thickness_reshaped)
             umean = np.nansum(thickness_reshaped * uprof_mean_inter, axis=0) / np.nansum(thickness_reshaped, axis=0)
@@ -572,7 +572,8 @@ class OpenBerg(OpenDriftSimulation):
             self.elements.length, self.elements.width = melwav(self.elements.length, self.elements.width, x_wind, y_wind, T_profile[0], sea_ice_conc, self.time_step.total_seconds())
         # Lateral melting
         if self.get_config('melting:lateral'):
-            self.elements.length, self.elements.width = mellat(self.elements.length, self.elements.width, T_profile, S_profile, self.time_step.total_seconds())
+            T_draft = self.get_profile_masked("sea_water_temperature").filled(np.nan)  # only water along the draft
+            self.elements.length, self.elements.width = mellat(self.elements.length, self.elements.width, T_draft, S_profile, self.time_step.total_seconds())
         # Basal melting
         if self.get_config('melting:basal'):
             self.elements.draft, self.elements.sail = melbas(self.elements.draft, self.elements.sail, self.elements.length, Sn, Tn, uoib, voib, self.elements.iceb_x_velocity, self.elements.iceb_y_velocity, self.time_step.total_seconds())
