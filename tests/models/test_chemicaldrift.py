@@ -499,3 +499,68 @@ def test_chemicaldrift_seed_cone():
         o.seed_cone(lon=[4, 4.2], lat=[60, 60.1], radius=[100, 500], number=50, time=datetime(2023, 1, 1))
         assert o.num_elements_scheduled() == 50
         assert o.get_config('chemical:species:Sediment_reversible')
+
+
+def test_chemicaldrift_dissociation_koc():
+    """ KOC of dissociating chemicals: far from the pKa only one form is left, and its KOC must come out. """
+
+    o = ChemicalDrift(loglevel=50)
+    KOW = 1000.
+    KOC_n = 2.62 * KOW**0.82                                    # neutral form, sediments and SPM
+    KOC_DOM_n = 2.88 * KOW**0.67                                # neutral form, DOM
+    KOC_anion = 10**(0.11 * np.log10(KOW) + 1.54)               # Franco and Trapp (2008)
+    KOC_cation = lambda pKa: 10**(pKa**0.65 * (KOW / (KOW + 1))**0.14)
+    KOC_DOM_ion = 0.08 * KOW * 10**-3.5 / 0.526
+
+    # dissociation, pKa_acid, pKa_base, pH, KOC of the only form left at each pH
+    cases = [('acid', 7., 1., [1., 13.], [KOC_n, KOC_anion]),   # neutral, anion
+             ('base', 1., 7., [1., 13.], [KOC_cation(7.), KOC_n]),  # cation, neutral
+             ('amphoter', 11., 3., [0., 7., 14.], [KOC_cation(3.), KOC_n, KOC_anion])]
+    for diss, pKa_acid, pKa_base, pH, expected in cases:
+        for method in (o.calc_KOC_sedcorr, o.calc_KOC_watcorrSPM):
+            koc = method(1., KOC_n, pKa_acid, pKa_base, KOW, np.array(pH), diss)
+            np.testing.assert_allclose(koc, expected, rtol=0.02, err_msg=diss)
+
+    # DOM: neutral, half and half at the pKa, only ions. The ions bind through their own KOW, 3.5 log units lower
+    for diss, pKa_base, pH in (('acid', 1., [2., 8., 14.]), ('base', 8., [14., 8., 2.]), ('amphoter', 2., [5., 8., 14.])):
+        neutral, half, ion = o.calc_KOC_watcorrDOM(1., KOC_DOM_n, 8., pKa_base, KOW, np.array(pH), diss)
+        np.testing.assert_allclose([half, ion], [(neutral + ion)/2, KOC_DOM_ion], rtol=0.02, err_msg=diss)
+        assert neutral > 100 * ion
+
+    for method in (o.calc_KOC_sedcorr, o.calc_KOC_watcorrSPM):
+        # Cation of pKa 7 at KOW 1: log KOC = 7**0.65 * 0.5**0.14 = 3.215
+        np.testing.assert_allclose(method(1., 1., 1., 7., 1., np.array([1.]), 'base'), [1640.], rtol=0.02)
+        # An acid needs no pKa_base
+        np.testing.assert_allclose(method(1., KOC_n, 7., None, KOW, np.array([1.]), 'acid'), [KOC_n], rtol=0.02)
+        # Integers give the same as floats
+        for diss, pKa_acid, pKa_base, pH, expected in cases:
+            koc = method(1., KOC_n, int(pKa_acid), int(pKa_base), KOW, np.array(pH, dtype=int), diss)
+            np.testing.assert_allclose(koc, method(1., KOC_n, pKa_acid, pKa_base, KOW, np.array(pH), diss), rtol=1e-6)
+
+
+def test_chemicaldrift_dissociation_initial_ph():
+    """ The pH correction is 1 at the pH used for the initial transfer rates (8.1 in water, 6.9 in sediment). """
+
+    for diss in ('acid', 'base', 'amphoter'):
+        o = ChemicalDrift(loglevel=50)
+        o.set_config('chemical:transfer_setup', 'organics')
+        for key, value in {'dissociation': diss, 'pKa_acid': 10., 'pKa_base': 5., 'LogKOW': 3.}.items():
+            o.set_config('chemical:transformations:' + key, value)
+        o.init_species()
+        o.init_transfer_rates()
+        KOW = 1000.
+        fOC_sed = o.get_config('chemical:transformations:fOC_sed')
+        fOC_SPM = o.get_config('chemical:transformations:fOC_SPM')
+        KOC_n, KOC_DOM_n = 2.62 * KOW**0.82, 2.88 * KOW**0.67
+        args = (10., 5., KOW)
+        # At these pH the chemicals are nearly neutral
+        KOC_sed, KOC_SPM, KOC_DOM = o.Kd_sed / fOC_sed, o.Kd_SPM / fOC_SPM, o.Kd_DOM / 0.526
+        np.testing.assert_allclose([KOC_sed, KOC_SPM], [KOC_n, KOC_n], rtol=0.02, err_msg=diss)
+        # At the other end only ions are left, and they bind less
+        pH_ion = 1. if diss == 'base' else 14.
+        for method, KOC_initial, KOC_neutral, pH in ((o.calc_KOC_sedcorr, KOC_sed, KOC_n, 6.9),
+                                                     (o.calc_KOC_watcorrSPM, KOC_SPM, KOC_n, 8.1),
+                                                     (o.calc_KOC_watcorrDOM, KOC_DOM, KOC_DOM_n, 8.1)):
+            corr = method(KOC_initial, KOC_neutral, *args, np.array([pH, pH_ion]), diss)
+            np.testing.assert_allclose(corr[0], 1, err_msg=diss)
+            assert corr[1] < 0.95
