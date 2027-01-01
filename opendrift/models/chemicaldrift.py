@@ -613,9 +613,11 @@ class ChemicalDrift(OceanDrift):
     def calc_KOC_sedcorr(self, KOC_sed_initial, KOC_sed_n, pKa_acid, pKa_base, KOW, pH_sed, diss):
         ''' Calculate correction of KOC due to pH of sediments
         '''
+        pH_sed = np.asanyarray(pH_sed, dtype=float)
         # Estimate KOC for dissociated forms from KOW
         KOC_sed_diss_acid = (10**(0.11*np.log10(KOW)+1.54)) # KOC for dissociated acid species (L/kg_OC), from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202.
-        KOC_sed_diss_base = 10**(pKa_acid**(0.65*((KOW/(KOW+1))**0.14))) # KOC for ionized form of base species (L/kg_OC) # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
+        if diss in ('base', 'amphoter'):
+            KOC_sed_diss_base = 10**(pKa_base**0.65 * (KOW/(KOW+1))**0.14) # KOC for ionized form of base species (L/kg_OC) # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
         # Updated values of KOC to calculate correction factor
         KOC_sed_updated = np.empty_like(pH_sed)
         KOC_sedcorr= np.empty_like(pH_sed)
@@ -630,14 +632,14 @@ class ChemicalDrift(OceanDrift):
 
             elif diss=='base':
 
-                Phi_n_sed    = 1/(1 + 10**(pH_sed[i]-pKa_base))
+                Phi_n_sed    = 1/(1 + 10**(pKa_base-pH_sed[i]))
                 Phi_diss_sed = 1-Phi_n_sed
-                KOC_sed_updated[i] = (KOC_sed_n * Phi_n_sed) + (Phi_diss_sed * KOC_sed_diss_acid)
+                KOC_sed_updated[i] = (KOC_sed_n * Phi_n_sed) + (Phi_diss_sed * KOC_sed_diss_base)
                 KOC_sedcorr[i] = KOC_sed_updated[i]/KOC_sed_initial
 
             elif diss=='amphoter':
 
-                Phi_n_sed      = 1/(1 + 10**(pH_sed[i]-pKa_acid) + 10**(pKa_base))
+                Phi_n_sed      = 1/(1 + 10**(pH_sed[i]-pKa_acid) + 10**(pKa_base-pH_sed[i]))
                 Phi_anion_sed  = Phi_n_sed * 10**(pH_sed[i]-pKa_acid)
                 Phi_cation_sed = Phi_n_sed * 10**(pKa_base-pH_sed[i])
 
@@ -652,10 +654,12 @@ class ChemicalDrift(OceanDrift):
     def calc_KOC_watcorrSPM(self, KOC_SPM_initial, KOC_sed_n, pKa_acid, pKa_base, KOW, pH_water_SPM, diss):
         ''' Calculate correction of KOC due to pH of water for SPM
         '''
+        pH_water_SPM = np.asanyarray(pH_water_SPM, dtype=float)
         # Estimate KOC for dissociated forms from KOW
         KOC_sed_diss_acid = (10**(0.11*np.log10(KOW)+1.54)) # KOC for dissociated acid species (L/kg_OC), from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202.
 
-        KOC_sed_diss_base = 10**(pKa_acid**(0.65*((KOW/(KOW+1))**0.14))) # KOC for ionized form of base species (L/kg_OC) # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
+        if diss in ('base', 'amphoter'):
+            KOC_sed_diss_base = 10**(pKa_base**0.65 * (KOW/(KOW+1))**0.14) # KOC for ionized form of base species (L/kg_OC) # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
 
         KOC_SPM_updated = np.empty_like(pH_water_SPM)
         KOC_SPMcorr = np.empty_like(pH_water_SPM)
@@ -671,15 +675,15 @@ class ChemicalDrift(OceanDrift):
 
             elif diss=='base':
 
-                Phi_n_SPM    = 1/(1 + 10**(pH_water_SPM[i]-pKa_base))
+                Phi_n_SPM    = 1/(1 + 10**(pKa_base-pH_water_SPM[i]))
                 Phi_diss_SPM = 1-Phi_n_SPM
-                KOC_SPM_updated[i] = (KOC_sed_n * Phi_n_SPM) + (Phi_diss_SPM * KOC_sed_diss_acid)
+                KOC_SPM_updated[i] = (KOC_sed_n * Phi_n_SPM) + (Phi_diss_SPM * KOC_sed_diss_base)
 
                 KOC_SPMcorr[i]=KOC_SPM_updated[i]/KOC_SPM_initial
 
             elif diss=='amphoter':
 
-                Phi_n_SPM      = 1/(1 + 10**(pH_water_SPM[i]-pKa_acid) + 10**(pKa_base))
+                Phi_n_SPM      = 1/(1 + 10**(pH_water_SPM[i]-pKa_acid) + 10**(pKa_base-pH_water_SPM[i]))
                 Phi_anion_SPM  = Phi_n_SPM * 10**(pH_water_SPM[i]-pKa_acid)
                 Phi_cation_SPM = Phi_n_SPM * 10**(pKa_base-pH_water_SPM[i])
                 KOC_SPM_updated[i] = (KOC_sed_n * Phi_n_SPM) + (Phi_anion_SPM * KOC_sed_diss_acid) + (Phi_cation_SPM * KOC_sed_diss_base)
@@ -694,6 +698,7 @@ class ChemicalDrift(OceanDrift):
     def calc_KOC_watcorrDOM(self, KOC_DOM_initial, KOC_DOM_n, pKa_acid, pKa_base, KOW, pH_water_DOM, diss):
         ''' Calculate correction of KOC due to pH of water for DOM
         '''
+        pH_water_DOM = np.asanyarray(pH_water_DOM, dtype=float)
 
         Phi_n_DOM = np.empty_like(pH_water_DOM)
         Phi_diss_DOM = np.empty_like(pH_water_DOM)
@@ -705,23 +710,23 @@ class ChemicalDrift(OceanDrift):
 
                 Phi_n_DOM    = 1/(1 + 10**(pH_water_DOM[i]-pKa_acid))
                 Phi_diss_DOM    = 1-Phi_n_DOM
-                KOC_DOM_updated[i] = (0.08 * ((Phi_n_DOM*(KOC_DOM_n)) + ((1 - Phi_diss_DOM)*10**(np.log10(KOW)-3.5))))/0.526 # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
+                KOC_DOM_updated[i] = (0.08 * ((Phi_n_DOM*(KOC_DOM_n)) + (Phi_diss_DOM*10**(np.log10(KOW)-3.5))))/0.526 # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
 
                 KOC_DOMcorr[i]=KOC_DOM_updated[i]/KOC_DOM_initial
 
             elif diss=='base':
 
-                Phi_n_DOM    = 1/(1 + 10**(pH_water_DOM[i]-pKa_base))
+                Phi_n_DOM    = 1/(1 + 10**(pKa_base-pH_water_DOM[i]))
                 Phi_diss_DOM    = 1-Phi_n_DOM
-                KOC_DOM_updated[i] = (0.08 * ((Phi_n_DOM*(KOC_DOM_n)) + ((1 - Phi_diss_DOM)*10**(np.log10(KOW)-3.5))))/0.526 # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
+                KOC_DOM_updated[i] = (0.08 * ((Phi_n_DOM*(KOC_DOM_n)) + (Phi_diss_DOM*10**(np.log10(KOW)-3.5))))/0.526 # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
 
                 KOC_DOMcorr[i]=KOC_DOM_updated[i]/KOC_DOM_initial
 
             elif diss=='amphoter':
 
-                Phi_n_DOM      = 1/(1 + 10**(pH_water_DOM[i]-pKa_acid) + 10**(pKa_base))
+                Phi_n_DOM      = 1/(1 + 10**(pH_water_DOM[i]-pKa_acid) + 10**(pKa_base-pH_water_DOM[i]))
                 Phi_diss_DOM   = 1-Phi_n_DOM
-                KOC_DOM_updated[i] = (0.08 * ((Phi_n_DOM*(KOC_DOM_n)) + ((1 - Phi_diss_DOM)*10**(np.log10(KOW)-3.5))))/0.526 # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
+                KOC_DOM_updated[i] = (0.08 * ((Phi_n_DOM*(KOC_DOM_n)) + (Phi_diss_DOM*10**(np.log10(KOW)-3.5))))/0.526 # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
                 KOC_DOMcorr[i]=KOC_DOM_updated[i]/KOC_DOM_initial
 
             elif diss=='undiss':
@@ -845,7 +850,7 @@ class ChemicalDrift(OceanDrift):
                     else:
                         pass
 
-                    KOC_DOM = (0.08 * ((Phi_n_water*(KOC_DOM_n)) + ((1 - Phi_diss_water)*10**(np.log10(KOW)-3.5))))/0.526 # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
+                    KOC_DOM = (0.08 * ((Phi_n_water*(KOC_DOM_n)) + (Phi_diss_water*10**(np.log10(KOW)-3.5))))/0.526 # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
 
                     # Dissociation in sediments
                     Phi_n_sed    = 1/(1 + 10**(pH_sed-pKa_acid))
@@ -854,7 +859,7 @@ class ChemicalDrift(OceanDrift):
 
                 elif diss=='base':
                     # Dissociation in water
-                    Phi_n_water    = 1/(1 + 10**(pH_water-pKa_base))
+                    Phi_n_water    = 1/(1 + 10**(pKa_base-pH_water))
                     Phi_diss_water = 1-Phi_n_water
 
                     KOC_sed_n = self.get_config('chemical:transformations:KOC_sed')
@@ -863,7 +868,7 @@ class ChemicalDrift(OceanDrift):
                     else:
                         pass
 
-                    KOC_sed_diss_base = 10**(pKa_acid**(0.65*((KOW/(KOW+1))**0.14))) # KOC for ionized form of base species (L/kg_OC) # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
+                    KOC_sed_diss_base = 10**(pKa_base**0.65 * (KOW/(KOW+1))**0.14) # KOC for ionized form of base species (L/kg_OC) # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
 
                     KOC_SPM = (KOC_sed_n * Phi_n_water) + (Phi_diss_water * KOC_sed_diss_base)
 
@@ -873,17 +878,17 @@ class ChemicalDrift(OceanDrift):
                     else:
                         pass
 
-                    KOC_DOM = (0.08 * ((Phi_n_water*(KOC_DOM_n)) + ((1 - Phi_diss_water)*10**(np.log10(KOW)-3.5))))/0.526 # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
+                    KOC_DOM = (0.08 * ((Phi_n_water*(KOC_DOM_n)) + (Phi_diss_water*10**(np.log10(KOW)-3.5))))/0.526 # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
 
                     # Dissociation in sediments
-                    Phi_n_sed    = 1/(1 + 10**(pH_sed-pKa_base))
+                    Phi_n_sed    = 1/(1 + 10**(pKa_base-pH_sed))
                     Phi_diss_sed = 1-Phi_n_sed
                     KOC_sed = (KOC_sed_n * Phi_n_sed) + (Phi_diss_sed * KOC_sed_diss_base)
 
                 elif diss=='amphoter':
 
                     # Dissociation in water # This approach ignores the zwitterionic fraction. 10.1002/etc.115
-                    Phi_n_water      = 1/(1 + 10**(pH_water-pKa_acid) + 10**(pKa_base))
+                    Phi_n_water      = 1/(1 + 10**(pH_water-pKa_acid) + 10**(pKa_base-pH_water))
                     Phi_anion_water  = Phi_n_water * 10**(pH_water-pKa_acid)
                     Phi_cation_water = Phi_n_water * 10**(pKa_base-pH_water)
                     Phi_diss_water   = 1 - Phi_n_water
@@ -894,7 +899,7 @@ class ChemicalDrift(OceanDrift):
                     else:
                         pass
 
-                    KOC_sed_diss_base = 10**(pKa_acid**(0.65*((KOW/(KOW+1))**0.14))) # KOC for ionized form of base species (L/kg_OC) # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
+                    KOC_sed_diss_base = 10**(pKa_base**0.65 * (KOW/(KOW+1))**0.14) # KOC for ionized form of base species (L/kg_OC) # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
                     KOC_sed_diss_acid = (10**(0.11*np.log10(KOW)+1.54)) # KOC for dissociated acid species (L/kg_OC), from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202.
                     KOC_SPM = (KOC_sed_n * Phi_n_water) + (Phi_anion_water * KOC_sed_diss_acid) + (Phi_cation_water * KOC_sed_diss_base)
 
@@ -904,10 +909,10 @@ class ChemicalDrift(OceanDrift):
                     else:
                         pass
 
-                    KOC_DOM = (0.08 * ((Phi_n_water*(KOC_DOM_n)) + ((1 - Phi_diss_water)*10**(np.log10(KOW)-3.5))))/0.526 # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
+                    KOC_DOM = (0.08 * ((Phi_n_water*(KOC_DOM_n)) + (Phi_diss_water*10**(np.log10(KOW)-3.5))))/0.526 # from  http://i-pie.org/wp-content/uploads/2019/12/ePiE_Technical_Manual-Final_Version_20191202
 
                     # Dissociation in sediments
-                    Phi_n_sed      = 1/(1 + 10**(pH_sed-pKa_acid) + 10**(pKa_base))
+                    Phi_n_sed      = 1/(1 + 10**(pH_sed-pKa_acid) + 10**(pKa_base-pH_sed))
                     Phi_anion_sed  = Phi_n_sed * 10**(pH_sed-pKa_acid)
                     Phi_cation_sed = Phi_n_sed * 10**(pKa_base-pH_sed)
 
