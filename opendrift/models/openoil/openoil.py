@@ -574,7 +574,7 @@ class OpenOil(OceanDrift):
         half_time = self.elements.biodegradation_half_time_droplet.copy()
         half_time[surface] = self.elements.biodegradation_half_time_slick[surface]
 
-        fraction_biodegraded = (1 - np.exp(-age0 / half_time))
+        fraction_biodegraded = 1 - 0.5**(age0 / half_time)
         biodegraded_now = self.elements.mass_oil * fraction_biodegraded
 
         self.elements.mass_biodegraded = \

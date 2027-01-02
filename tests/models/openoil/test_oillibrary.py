@@ -233,6 +233,29 @@ def test_biodegradation():
     np.testing.assert_almost_equal(biodegraded30[-1] / initial_mass, factor, 3)
 
 
+def test_biodegradation_half_time():
+    o = OpenOil(loglevel=50, weathering_model='noaa')
+    for process in ['dispersion', 'evaporation', 'emulsification']:
+        o.set_config('processes:' + process, False)
+    o.set_config('processes:biodegradation', True)
+    o.set_config('biodegradation:method', 'half_time')
+    o.set_config('drift:vertical_mixing', False)
+    for var in ['land_binary_mask', 'x_wind', 'y_wind',
+                'x_sea_water_velocity', 'y_sea_water_velocity']:
+        o.set_config('environment:fallback:' + var, 0)
+    kwargs = {'lat': 60, 'number': 5, 'time': datetime.now(), 'oil_type': 'SIRTICA',
+              'biodegradation_half_time_slick': 2, 'biodegradation_half_time_droplet': 1}
+    o.seed_elements(lon=4, z=0, **kwargs)
+    o.seed_elements(lon=5, z=-50, **kwargs)
+    o.run(duration=timedelta(days=2), time_step=3600)
+    assert o.num_elements_active() == 10
+    # After two days one half is left of the slick and one quarter of the droplets
+    initial_mass = o.result.mass_oil.isel(time=0).values
+    expected = np.where(o.elements.lon < 4.5, 0.5, 0.25)
+    np.testing.assert_allclose(o.elements.mass_oil / initial_mass, expected, atol=1e-3)
+    np.testing.assert_allclose(o.elements.mass_biodegraded / initial_mass, 1 - expected, atol=1e-3)
+
+
 def test_droplet_distribution():
     # TODO: Should also add Li2017 here
     for droplet_distribution in ['Johansen et al. (2015)']:
