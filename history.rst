@@ -8,6 +8,7 @@ Unreleased
 * Bugfix: vectors were rotated wrongly for readers with projection given as an EPSG code where northing is defined before easting (e.g. EPSG:3035).
 * Bugfix: the last sub-step of advection scheme *runge-kutta4* moved elements only half a time step, reducing it to first order accuracy.
 * Bugfix: OpenOil overestimated dispersion, as Roy's constant was calculated with the kinematic viscosity divided by density. With less dispersion, emulsification may now start later.
+* Bugfix: with *biodegradation:method* set to *half_time*, oil decayed to 1/e (37%) instead of one half within the given half time.
 
 2026-12-01 / Release v1.14.13
 -----------------------------
